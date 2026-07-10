@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cable Editor Workspace - Digital Twin TA</title>
+
+    <style>
+        :root {
+            --bg-color: #1e1e1e;
+            --panel-bg: rgba(13, 17, 23, 0.92);
+            --panel-bg-strong: rgba(8, 12, 18, 0.96);
+            --text-color: #ffffff;
+            --muted-text: rgba(255,255,255,0.72);
+            --accent-color: #00d2ff;
+            --border-color: rgba(255,255,255,0.13);
+            --success-color: #38ef7d;
+            --warning-color: #ffcc33;
+        }
+
+        body.light-mode {
+            --bg-color: #f0f2f5;
+            --panel-bg: rgba(255, 255, 255, 0.92);
+            --panel-bg-strong: rgba(255, 255, 255, 0.98);
+            --text-color: #222;
+            --muted-text: rgba(0,0,0,0.68);
+            --accent-color: #007bff;
+            --border-color: rgba(0,0,0,0.13);
+        }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: var(--bg-color);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: var(--text-color);
+        }
+
+        #editor-panel {
+            position: absolute;
+            top: 16px;
+            left: 16px;
+            width: 420px;
+            max-height: calc(100vh - 32px);
+            overflow-y: auto;
+            z-index: 12;
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 14px 32px rgba(0,0,0,0.34);
+        }
+
+        .panel-header {
+            padding: 12px 14px;
+            background: rgba(255,255,255,0.035);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            position: sticky;
+            top: 0;
+            z-index: 2;
+        }
+
+        .title {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .title strong {
+            font-size: 16px;
+        }
+
+        .title span {
+            font-size: 12px;
+            color: var(--muted-text);
+        }
+
+        .panel-body {
+            padding: 12px 14px 14px;
+        }
+
+        .row {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+            margin: 9px 0;
+        }
+
+        label {
+            display: block;
+            font-size: 12px;
+            color: var(--muted-text);
+            margin: 10px 0 5px;
+        }
+
+        select, textarea {
+            width: 100%;
+            box-sizing: border-box;
+            background: rgba(255,255,255,0.08);
+            color: var(--text-color);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 8px;
+            outline: none;
+        }
+
+        option {
+            color: #111;
+        }
+
+        textarea {
+            height: 122px;
+            resize: vertical;
+            font-family: Consolas, 'Courier New', monospace;
+            font-size: 12px;
+            line-height: 1.35;
+        }
+
+        button {
+            border: 1px solid rgba(255,255,255,0.16);
+            background: rgba(0,210,255,0.16);
+            color: var(--text-color);
+            border-radius: 8px;
+            padding: 8px 10px;
+            cursor: pointer;
+            font-weight: 700;
+        }
+
+        button:hover {
+            border-color: var(--accent-color);
+        }
+
+        button.selected {
+            background: rgba(255,204,51,0.24);
+            border-color: var(--warning-color);
+        }
+
+        .back-btn {
+            text-decoration: none;
+            color: var(--text-color);
+            border: 1px solid rgba(255,255,255,0.16);
+            background: rgba(255,255,255,0.06);
+            border-radius: 8px;
+            padding: 8px 10px;
+            font-size: 12px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .info-box {
+            background: rgba(255,255,255,0.07);
+            border: 1px solid rgba(255,255,255,0.10);
+            border-radius: 8px;
+            padding: 8px;
+            font-size: 12px;
+            color: var(--text-color);
+            margin: 8px 0;
+        }
+
+        .section-title {
+            margin-top: 12px;
+            font-size: 12px;
+            color: var(--muted-text);
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+
+        .step-buttons button,
+        .view-buttons button {
+            flex: 1 1 auto;
+        }
+
+        .nudge-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+            margin: 8px 0 10px;
+        }
+
+        .nudge-grid button {
+            padding: 12px 0;
+            font-size: 16px;
+        }
+
+        .action-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .action-grid button {
+            font-size: 12px;
+            padding: 8px 6px;
+        }
+
+        .toggle-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px 10px;
+        }
+
+        .toggle-row label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin: 4px 0;
+            color: var(--text-color);
+            font-size: 12px;
+        }
+
+        .help {
+            color: var(--muted-text);
+            border: 1px dashed rgba(255,255,255,0.18);
+            border-radius: 8px;
+            padding: 8px;
+            font-size: 12px;
+            line-height: 1.45;
+            margin-top: 10px;
+        }
+
+        #loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: var(--panel-bg-strong);
+            padding: 18px 22px;
+            border-radius: 10px;
+            z-index: 30;
+        }
+
+        #toast {
+            position: absolute;
+            right: 18px;
+            bottom: 18px;
+            z-index: 25;
+            background: rgba(13,17,23,0.94);
+            border: 1px solid rgba(255,255,255,0.16);
+            border-radius: 9px;
+            padding: 10px 12px;
+            color: #fff;
+            opacity: 0;
+            transform: translateY(8px);
+            transition: 0.2s ease;
+            pointer-events: none;
+        }
+
+        #toast.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        #footer-help {
+            position: absolute;
+            left: 450px;
+            bottom: 12px;
+            color: rgba(255,255,255,0.62);
+            font-size: 12px;
+            z-index: 8;
+            pointer-events: none;
+        }
+
+        @media (max-width: 760px) {
+            #editor-panel {
+                width: calc(100vw - 24px);
+                left: 12px;
+                top: 12px;
+            }
+
+            #footer-help {
+                display: none;
+            }
+        }
+    </style>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+</head>
+
+<body>
+<div id="editor-panel">
+    <div class="panel-header">
+        <div class="title">
+            <strong>Cable Editor Workspace</strong>
+            <span>Ruang khusus edit jalur kabel</span>
+        </div>
+        <a class="back-btn" href="./index.html">← Main View</a>
+    </div>
+
+    <div class="panel-body">
+        <label>Kabel aktif</label>
+        <select id="cableSelect"></select>
+
+        <label>Titik rute</label>
+        <select id="pointSelect"></select>
+
+        <div id="selectedInfo" class="info-box">Belum ada titik dipilih</div>
+
+        <div class="section-title">View kamera</div>
+        <div class="row view-buttons">
+            <button data-view="front">Front</button>
+            <button data-view="right">Right</button>
+            <button data-view="top">Top</button>
+            <button data-view="plc">PLC</button>
+            <button data-view="vfd">VFD</button>
+            <button data-view="motor">Motor</button>
+        </div>
+
+        <div class="section-title">Step gerak</div>
+        <div class="row step-buttons">
+            <button data-step="0.02">0.02</button>
+            <button data-step="0.05">0.05</button>
+            <button data-step="0.1" class="selected">0.10</button>
+            <button data-step="0.25">0.25</button>
+        </div>
+
+        <div class="section-title">Move selected point</div>
+        <div class="nudge-grid">
+            <button data-axis="x" data-sign="-1">X−</button>
+            <button data-axis="x" data-sign="1">X+</button>
+            <button data-axis="y" data-sign="1">Y+</button>
+            <button data-axis="y" data-sign="-1">Y−</button>
+            <button data-axis="z" data-sign="-1">Z−</button>
+            <button data-axis="z" data-sign="1">Z+</button>
+        </div>
+
+        <div class="toggle-row">
+            <label><input type="checkbox" id="showOnlyActive" checked> Active cable only</label>
+            <label><input type="checkbox" id="showGrid" checked> Grid/rail</label>
+            <label><input type="checkbox" id="snapEnabled" checked> Snap near rail</label>
+            <label><input type="checkbox" id="showLabels"> Labels</label>
+        </div>
+
+        <div class="action-grid">
+            <button id="snapPointBtn">Snap Point</button>
+            <button id="addPointBtn">Add Point</button>
+            <button id="deletePointBtn">Delete Point</button>
+            <button id="resetRouteBtn">Reset</button>
+            <button id="copyRouteBtn">Copy Route</button>
+            <button id="copyAllBtn">Copy All</button>
+        </div>
+
+        <div class="help">
+            Pilih kabel, pilih point editable, lalu geser dengan tombol X/Y/Z. Endpoint bertanda LOCK tidak bisa digeser. Shortcut: A/D = X, W/S = Y, Q/E = Z.
+        </div>
+
+        <label>Output pathPoints</label>
+        <textarea id="routeOutput" spellcheck="false"></textarea>
+    </div>
+</div>
+
+<div id="loading">Memuat Cable Editor Workspace...</div>
+<div id="toast"></div>
+<div id="footer-help">Mouse tetap untuk kamera: klik kiri putar, klik kanan geser, scroll zoom. Edit titik memakai tombol panel.</div>
+
+<script type="module" src="./js/cableEditorWorkspace.js"></script>
+</body>
+</html>

@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Digital Twin Industri — Visualisasi Pembelajaran Vokasi</title>
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+    <style>
+        :root {
+            --bg-color: #111827;
+            --panel-bg: rgba(13, 20, 32, 0.92);
+            --panel-bg-strong: rgba(9, 15, 26, 0.97);
+            --panel-soft: rgba(148, 163, 184, 0.08);
+            --panel-soft-strong: rgba(148, 163, 184, 0.14);
+            --text-color: #f8fafc;
+            --muted-text: rgba(226, 232, 240, 0.68);
+            --subtle-text: rgba(226, 232, 240, 0.48);
+            --accent-color: #22d3ee;
+            --accent-soft: rgba(34, 211, 238, 0.12);
+            --border-color: rgba(148, 163, 184, 0.18);
+            --success-color: #4ade80;
+            --danger-color: #fb7185;
+            --warning-color: #fbbf24;
+            --offline-color: #94a3b8;
+        }
+
+        body.light-mode {
+            --bg-color: #eaf0f7;
+            --panel-bg: rgba(255, 255, 255, 0.92);
+            --panel-bg-strong: rgba(255, 255, 255, 0.98);
+            --panel-soft: rgba(15, 23, 42, 0.045);
+            --panel-soft-strong: rgba(15, 23, 42, 0.08);
+            --text-color: #172033;
+            --muted-text: rgba(30, 41, 59, 0.68);
+            --subtle-text: rgba(30, 41, 59, 0.52);
+            --accent-color: #0284c7;
+            --accent-soft: rgba(2, 132, 199, 0.10);
+            --border-color: rgba(30, 41, 59, 0.14);
+            --offline-color: #64748b;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: var(--bg-color);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: var(--text-color);
+            transition: background-color 0.3s ease;
+        }
+
+        .floating-panel {
+            position: absolute;
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            backdrop-filter: blur(12px);
+            box-shadow: 0 16px 36px rgba(0,0,0,0.28);
+            z-index: 10;
+            overflow: hidden;
+            transition: width 0.22s ease, background 0.22s ease, border-color 0.22s ease;
+        }
+
+        .floating-panel.collapsed {
+            width: 54px !important;
+            min-width: 54px;
+        }
+
+        .floating-panel.collapsed .panel-body { display: none; }
+        .floating-panel.collapsed .panel-title-wrap { display: none; }
+        .floating-panel.collapsed .panel-header { border-bottom: none; justify-content: center; padding: 10px; }
+
+        #ui-panel {
+            top: 16px;
+            left: 16px;
+            width: 356px;
+            max-height: calc(100vh - 32px);
+            overflow-y: auto;
+            scrollbar-width: thin;
+            scrollbar-color: var(--border-color) transparent;
+        }
+
+        #cable-legend {
+            top: 16px;
+            right: 16px;
+            width: 286px;
+            max-height: calc(100vh - 120px);
+            overflow-y: auto;
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            padding: 13px 14px;
+            background: rgba(255,255,255,0.025);
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .panel-title-wrap { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+        .panel-title { margin: 0; font-size: 14px; font-weight: 760; letter-spacing: 0.7px; text-transform: uppercase; }
+        .panel-subtitle { font-size: 11px; color: var(--muted-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .panel-actions { display: flex; align-items: center; gap: 6px; }
+
+        .icon-btn {
+            width: 31px;
+            height: 31px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: transparent;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-color);
+            cursor: pointer;
+            transition: 0.18s ease;
+        }
+
+        .icon-btn:hover { color: var(--accent-color); border-color: var(--accent-color); transform: translateY(-1px); }
+        .panel-body { padding: 12px; }
+
+        .mode-banner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 10px 11px;
+            border: 1px solid rgba(34, 211, 238, 0.34);
+            background: linear-gradient(115deg, rgba(34, 211, 238, 0.15), rgba(59, 130, 246, 0.08));
+            border-radius: 10px;
+            margin-bottom: 12px;
+        }
+
+        .mode-banner.mode-live { border-color: rgba(74, 222, 128, 0.44); background: linear-gradient(115deg, rgba(74, 222, 128, 0.16), rgba(34, 197, 94, 0.05)); }
+        .mode-banner.mode-monitor { border-color: rgba(251, 191, 36, 0.44); background: linear-gradient(115deg, rgba(251, 191, 36, 0.16), rgba(245, 158, 11, 0.05)); }
+
+        .mode-meta { display: flex; gap: 9px; min-width: 0; align-items: center; }
+        .mode-icon { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; color: var(--accent-color); background: rgba(255,255,255,0.07); flex: 0 0 auto; }
+        .mode-title { font-size: 12px; letter-spacing: 0.65px; font-weight: 800; }
+        .mode-hint { margin-top: 2px; color: var(--muted-text); font-size: 10.5px; line-height: 1.3; }
+        .mode-tag { font-size: 9px; padding: 4px 6px; border-radius: 999px; border: 1px solid var(--border-color); color: var(--text-color); background: rgba(255,255,255,0.05); font-weight: 700; letter-spacing: 0.4px; }
+
+        .section-card {
+            margin-top: 10px;
+            padding: 11px;
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            background: var(--panel-soft);
+        }
+
+        .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
+        .section-title { margin: 0; display: flex; align-items: center; gap: 7px; color: var(--accent-color); font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.75px; }
+        .section-caption { color: var(--subtle-text); font-size: 10px; white-space: nowrap; }
+
+        .button-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .btn-control {
+            width: 100%;
+            padding: 10px 9px;
+            border: 1px solid transparent;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 750;
+            letter-spacing: 0.1px;
+            color: white;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            box-shadow: 0 6px 16px rgba(0,0,0,0.16);
+            transition: transform 0.16s ease, filter 0.16s ease, opacity 0.16s ease;
+        }
+
+        .btn-control:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.06); }
+        .btn-cw { background: linear-gradient(45deg, #15803d, #22c55e); }
+        .btn-ccw { background: linear-gradient(45deg, #0369a1, #0ea5e9); }
+        .btn-stop { background: linear-gradient(45deg, #b91c1c, #ef4444); }
+        .btn-reset { background: linear-gradient(45deg, #5b6473, #8993a4); }
+        .btn-apply { background: linear-gradient(45deg, #6d28d9, #a855f7); margin-top: 9px; }
+        .btn-control:disabled { cursor: not-allowed; opacity: 0.55; filter: grayscale(0.2); }
+
+        .slider-group { padding: 10px; border: 1px solid var(--border-color); background: rgba(255,255,255,0.025); border-radius: 8px; }
+        .slider-row, .status-row, .info-row, .connection-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+        .slider-meta { margin-bottom: 7px; font-size: 11px; color: var(--muted-text); }
+        .slider-meta span:last-child { color: var(--subtle-text); }
+        input[type=range] { width: 100%; accent-color: var(--accent-color); }
+        .hz-value { text-align: right; font-weight: 760; color: var(--accent-color); margin-top: 5px; font-size: 14px; }
+        .apply-hint { margin-top: 7px; font-size: 10.5px; color: var(--muted-text); line-height: 1.36; }
+
+        .status-row { font-size: 12px; }
+        .status-row + .status-row { margin-top: 8px; }
+        .status-value-wrap { display: flex; align-items: center; gap: 7px; }
+        .status-text-running { color: var(--success-color); font-weight: 780; }
+        .status-text-stopped { color: var(--danger-color); font-weight: 780; }
+        .status-text-waiting { color: var(--warning-color); font-weight: 780; }
+
+        .led-indicator { width: 10px; height: 10px; border-radius: 50%; background-color: #555; transition: background-color 0.3s, box-shadow 0.3s; flex: 0 0 auto; }
+        .led-on { background-color: var(--success-color); box-shadow: 0 0 10px var(--success-color); }
+        .led-off { background-color: var(--danger-color); box-shadow: 0 0 10px rgba(251,113,133,0.28); }
+        .led-waiting { background-color: var(--warning-color); box-shadow: 0 0 10px rgba(251,191,36,0.30); }
+
+        .telemetry-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 10px; }
+        .telemetry-box { border: 1px solid var(--border-color); background: rgba(255,255,255,0.035); border-radius: 8px; padding: 8px; min-width: 0; }
+        .telemetry-box.highlight { border-color: rgba(34, 211, 238, 0.35); background: var(--accent-soft); }
+        .telemetry-label { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.55px; color: var(--muted-text); margin-bottom: 4px; }
+        .telemetry-value { font-size: 15px; font-weight: 780; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .telemetry-unit { color: var(--muted-text); font-size: 10px; font-weight: 600; }
+
+        .connection-list { display: grid; gap: 7px; }
+        .connection-row { font-size: 11.5px; padding: 7px 0; border-bottom: 1px dashed rgba(148, 163, 184, 0.16); }
+        .connection-row:last-child { border-bottom: none; padding-bottom: 0; }
+        .connection-label { display: flex; align-items: center; gap: 7px; color: var(--muted-text); }
+        .connection-state { display: inline-flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 780; letter-spacing: 0.35px; }
+        .connection-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--offline-color); }
+        .state-online { color: var(--success-color); }
+        .state-online .connection-dot { background: var(--success-color); box-shadow: 0 0 8px rgba(74,222,128,0.65); }
+        .state-sim { color: var(--accent-color); }
+        .state-sim .connection-dot { background: var(--accent-color); box-shadow: 0 0 8px rgba(34,211,238,0.62); }
+        .state-offline { color: var(--offline-color); }
+
+        .register-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+        .register-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 7px; border-radius: 7px; background: rgba(255,255,255,0.026); border: 1px solid rgba(148,163,184,0.12); }
+        .register-name { color: var(--muted-text); font-family: Consolas, 'Courier New', monospace; font-size: 10.5px; }
+        .register-value { font-family: Consolas, 'Courier New', monospace; font-weight: 780; font-size: 11px; color: var(--text-color); }
+
+        .qos-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+        .qos-box { border: 1px solid var(--border-color); border-radius: 8px; padding: 8px; background: rgba(255,255,255,0.025); }
+        .qos-label { color: var(--muted-text); font-size: 9px; text-transform: uppercase; letter-spacing: 0.45px; }
+        .qos-value { margin-top: 4px; font-size: 13px; font-weight: 780; }
+        .qos-note { margin-top: 8px; color: var(--subtle-text); font-size: 10px; line-height: 1.35; }
+
+        .legend-item { display: flex; align-items: center; gap: 8px; margin: 7px 0; opacity: 0.94; font-size: 12px; }
+        .legend-color { width: 13px; height: 13px; border-radius: 50%; box-shadow: 0 0 6px rgba(255,255,255,0.25); flex: 0 0 auto; }
+        .legend-note { margin-top: 10px; font-size: 10.5px; color: var(--muted-text); line-height: 1.42; }
+
+        #loading { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: var(--text-color); font-size: 1.03em; background: rgba(0,0,0,0.60); padding: 17px 20px; border-radius: 10px; z-index: 20; }
+        #open-editor-link { position: absolute; right: 16px; bottom: 40px; z-index: 14; color: var(--text-color); text-decoration: none; background: rgba(34,211,238,0.14); border: 1px solid rgba(34,211,238,0.34); border-radius: 9px; padding: 9px 11px; font-size: 11px; font-weight: 750; backdrop-filter: blur(8px); }
+        #open-editor-link:hover { border-color: var(--accent-color); background: rgba(34,211,238,0.22); }
+        #info-footer { position: absolute; bottom: 9px; width: 100%; text-align: center; color: #94a3b8; font-size: 11px; pointer-events: none; letter-spacing: 0.1px; }
+
+        @media (max-width: 920px) {
+            #ui-panel { width: min(356px, calc(100vw - 32px)); }
+            #cable-legend { display: none; }
+            #open-editor-link { bottom: 32px; }
+        }
+
+        @media (max-height: 780px) {
+            #ui-panel { max-height: calc(100vh - 20px); top: 10px; }
+            #cable-legend { top: 10px; }
+            .panel-body { padding: 10px; }
+            .section-card { margin-top: 8px; padding: 9px; }
+            .mode-banner { margin-bottom: 8px; }
+        }
+    </style>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+</head>
+
+<body class="dark-mode">
+
+<div id="ui-panel" class="floating-panel">
+    <div class="panel-header">
+        <div class="panel-title-wrap">
+            <h2 class="panel-title">Digital Twin Control</h2>
+            <span class="panel-subtitle">Motor/VFD • PLC TM221 • 10–50 Hz</span>
+        </div>
+        <div class="panel-actions">
+            <button class="icon-btn" onclick="toggleTheme()" title="Ganti Tema"><i class="fas fa-adjust"></i></button>
+            <button class="icon-btn" onclick="togglePanelCollapse('ui-panel', this)" title="Minimize / Expand"><i class="fas fa-minus"></i></button>
+        </div>
+    </div>
+
+    <div class="panel-body">
+        <div id="modeBanner" class="mode-banner">
+            <div class="mode-meta">
+                <div class="mode-icon"><i id="modeIcon" class="fas fa-cube"></i></div>
+                <div>
+                    <div id="modeTitle" class="mode-title">SIMULATION MODE</div>
+                    <div id="modeHint" class="mode-hint">Model visual lokal • belum terhubung PLC fisik</div>
+                </div>
+            </div>
+            <span id="modeTag" class="mode-tag">DEMO</span>
+        </div>
+
+        <section class="section-card">
+            <div class="section-heading">
+                <h3 class="section-title"><i class="fas fa-sliders"></i> Kendali Motor</h3>
+                <span class="section-caption">Simulasi</span>
+            </div>
+            <div class="button-grid">
+                <button class="btn-control btn-cw" onclick="startMotor('CW')"><i class="fas fa-rotate-right"></i> START CW</button>
+                <button class="btn-control btn-ccw" onclick="startMotor('CCW')"><i class="fas fa-rotate-left"></i> START CCW</button>
+                <button class="btn-control btn-stop" onclick="stopMotor()"><i class="fas fa-stop"></i> STOP</button>
+                <button class="btn-control btn-reset" onclick="resetMotorFault()"><i class="fas fa-arrows-rotate"></i> RESET</button>
+            </div>
+
+            <div class="slider-group" style="margin-top:10px;">
+                <div class="slider-row slider-meta"><span>Frequency Setpoint</span><span>10–50 Hz</span></div>
+                <input type="range" min="10" max="50" step="1" value="10" id="freqInput" oninput="updateFreq(this.value)">
+                <div class="hz-value"><span id="freqLabel">10</span> Hz</div>
+                <button id="applyBtn" class="btn-control btn-apply" onclick="applyFrequencySetpoint()"><i class="fas fa-check"></i> APPLY SETPOINT</button>
+                <div class="apply-hint" id="applyHint">Setpoint simulasi dapat diubah saat motor berhenti atau putaran sudah stabil.</div>
+            </div>
+        </section>
+
+        <section class="section-card">
+            <div class="section-heading">
+                <h3 class="section-title"><i class="fas fa-gauge-high"></i> Status Mesin</h3>
+                <span id="machineStateMini" class="section-caption">STOPPED</span>
+            </div>
+            <div class="status-row">
+                <span>Status Operasi</span>
+                <div class="status-value-wrap"><span id="statusText" class="status-text-stopped">STOPPED</span><div id="uiLed" class="led-indicator led-off"></div></div>
+            </div>
+            <div class="status-row"><span>Direction</span><strong id="directionText">-</strong></div>
+            <div class="status-row"><span>Stability</span><strong id="stabilityText" class="status-text-waiting">WAITING</strong></div>
+
+            <div class="telemetry-grid">
+                <div class="telemetry-box"><div class="telemetry-label">Setpoint</div><div class="telemetry-value"><span id="setpointVal">0</span> <span class="telemetry-unit">Hz</span></div></div>
+                <div class="telemetry-box highlight"><div class="telemetry-label">Actual Output</div><div class="telemetry-value"><span id="actualFreqVal">0.0</span> <span class="telemetry-unit">Hz</span></div></div>
+                <div class="telemetry-box"><div class="telemetry-label">Encoder</div><div class="telemetry-value"><span id="encoderRpmVal">0</span> <span class="telemetry-unit">RPM</span></div></div>
+                <div class="telemetry-box"><div class="telemetry-label">Speed Error</div><div class="telemetry-value"><span id="errorVal">0.0</span><span class="telemetry-unit">%</span></div></div>
+                <div class="telemetry-box"><div class="telemetry-label">Command Word</div><div class="telemetry-value" id="commandWordVal">0</div></div>
+                <div class="telemetry-box"><div class="telemetry-label">Input Voltage</div><div class="telemetry-value"><span id="inputVoltageVal">220</span> <span class="telemetry-unit">VAC</span></div></div>
+            </div>
+        </section>
+
+        <section class="section-card">
+            <div class="section-heading">
+                <h3 class="section-title"><i class="fas fa-link"></i> Koneksi Sistem</h3>
+                <span class="section-caption">Preview Part 9</span>
+            </div>
+            <div class="connection-list">
+                <div class="connection-row"><span class="connection-label"><i class="fas fa-server"></i> Web Server</span><span id="serverConnState" class="connection-state state-online"><i class="connection-dot"></i>ONLINE</span></div>
+                <div class="connection-row"><span class="connection-label"><i class="fas fa-microchip"></i> PLC TM221</span><span id="plcConnState" class="connection-state state-sim"><i class="connection-dot"></i>SIMULATED</span></div>
+                <div class="connection-row"><span class="connection-label"><i class="fas fa-database"></i> Data Source</span><span id="dataConnState" class="connection-state state-sim"><i class="connection-dot"></i>LOCAL MODEL</span></div>
+            </div>
+        </section>
+
+        <section class="section-card">
+            <div class="section-heading">
+                <h3 class="section-title"><i class="fas fa-memory"></i> Modbus Snapshot</h3>
+                <span class="section-caption">Preview Part 9</span>
+            </div>
+            <div class="register-grid">
+                <div class="register-row"><span class="register-name">%MW100</span><span id="regCmdVal" class="register-value">0</span></div>
+                <div class="register-row"><span class="register-name">%MW101</span><span id="regFreqVal" class="register-value">0</span></div>
+                <div class="register-row"><span class="register-name">%MW200</span><span id="regStatusVal" class="register-value">0</span></div>
+                <div class="register-row"><span class="register-name">%MW201</span><span id="regActualVal" class="register-value">0</span></div>
+                <div class="register-row"><span class="register-name">%MW202</span><span id="regRefVal" class="register-value">0</span></div>
+                <div class="register-row"><span class="register-name">%MW206</span><span id="regVoltVal" class="register-value">220</span></div>
+                <div class="register-row" style="grid-column:1 / -1;"><span class="register-name">%MD8 • ENCODER RPM</span><span id="regRpmVal" class="register-value">0</span></div>
+            </div>
+        </section>
+
+        <section class="section-card">
+            <div class="section-heading">
+                <h3 class="section-title"><i class="fas fa-chart-line"></i> Network Performance</h3>
+                <span class="section-caption">Simulasi UI</span>
+            </div>
+            <div class="qos-grid">
+                <div class="qos-box"><div class="qos-label">Latency</div><div id="latencyVal" class="qos-value">0 ms</div></div>
+                <div class="qos-box"><div class="qos-label">Jitter</div><div id="jitterVal" class="qos-value">0 ms</div></div>
+                <div class="qos-box"><div class="qos-label">CSR</div><div id="csrVal" class="qos-value">100%</div></div>
+            </div>
+            <div class="qos-note">Nilai ini hanya placeholder visual. Pengukuran latency, jitter, dan CSR real akan diaktifkan pada Part 9.</div>
+        </section>
+    </div>
+</div>
+
+<div id="cable-legend" class="floating-panel">
+    <div class="panel-header">
+        <div class="panel-title-wrap">
+            <h3 class="panel-title" style="font-size:13px;">Klasifikasi Kabel</h3>
+            <span class="panel-subtitle">Hover / klik kabel untuk trace</span>
+        </div>
+        <button class="icon-btn" onclick="togglePanelCollapse('cable-legend', this)" title="Minimize / Expand"><i class="fas fa-minus"></i></button>
+    </div>
+    <div class="panel-body">
+        <div class="legend-item"><span class="legend-color" style="background:#ffa000"></span><span>AC Power</span></div>
+        <div class="legend-item"><span class="legend-color" style="background:#38ef7d"></span><span>DC 24V / 0V</span></div>
+        <div class="legend-item"><span class="legend-color" style="background:#b26cff"></span><span>RS485 / Modbus RTU</span></div>
+        <div class="legend-item"><span class="legend-color" style="background:#00a6ff"></span><span>Ethernet / Modbus TCP</span></div>
+        <div class="legend-item"><span class="legend-color" style="background:#ff5555"></span><span>Motor 3 Phase U/V/W</span></div>
+        <div class="legend-item"><span class="legend-color" style="background:#00d2ff"></span><span>Encoder Signal</span></div>
+        <div class="legend-item"><span class="legend-color" style="background:#d6a252"></span><span>Terminal / Internal Panel</span></div>
+        <div class="legend-note">Label kabel disembunyikan secara default. Detail kabel, marker, dan jalur akan terlihat saat kabel di-hover atau dipilih.</div>
+    </div>
+</div>
+
+<a id="open-editor-link" href="./cable_editor.html"><i class="fas fa-route"></i> Open Cable Editor</a>
+<div id="loading">Sedang memuat aset 3D...</div>
+<div id="info-footer">Klik kiri: Putar &nbsp;|&nbsp; Klik kanan: Geser &nbsp;|&nbsp; Scroll: Zoom</div>
+
+<script src="./config.js"></script>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
